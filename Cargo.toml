@@ -2,11 +2,15 @@
 name = "plato-jepa-dual"
 version = "0.1.0"
 edition = "2021"
-license = "Apache-2.0"
+license = "MIT"
 description = "Dual-database JEPA: separate perception and prediction vector spaces with cross-database mapping"
 repository = "https://github.com/SuperInstance/plato-jepa-dual"
 documentation = "https://docs.rs/plato-jepa-dual"
+readme = "README.md"
+keywords = ["jepa", "embedding", "retrieval", "prediction"]
+categories = ["science", "algorithms"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 uuid = { version = "1", features = ["v4", "serde"] }
