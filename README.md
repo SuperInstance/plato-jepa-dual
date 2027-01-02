@@ -1,37 +1,81 @@
 # plato-jepa-dual
 
-[![License](https://img.shields.io/badge/license-MIT-blue)] [![SuperInstance](https://img.shields.io/badge/SuperInstance-Fleet-purple)] [![GitHub](https://img.shields.io/badge/GitHub-SuperInstance-lightgrey)]
+Dual-database JEPA: perception vectors and prediction vectors stay in separate stores. A comparison method scores how well one perception matches one prediction.
 
-Dual-database JEPA: separate perception and prediction vector spaces with cross-database mapping
+This crate is a library. The plug-in path is `open`, `remember`, `predict`, `save_json`, and `load_json`.
 
----
+## Use it from another crate
 
-## Quick Start
+From a checkout of this repository:
+
+```toml
+plato-jepa-dual = { path = "../plato-jepa-dual" }
+```
+
+After this tree is on GitHub:
+
+```bash
+cargo add plato-jepa-dual --git https://github.com/SuperInstance/plato-jepa-dual
+```
+
+```rust
+use plato_jepa_dual::{DualDBJepa, PerceptionVector, PredictionVector};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut jepa = DualDBJepa::open(3, 3)?;
+
+    let seen = PerceptionVector::in_room("dock", vec![1.0, 0.0, 0.0])?;
+    let go = PredictionVector::in_room("dock", vec![1.0, 0.0, 0.0], 1.0, 0.9)?;
+    jepa.remember(seen, go)?;
+
+    let query = PerceptionVector::in_room("dock", vec![0.9, 0.1, 0.0])?;
+    let hits = jepa.predict(&query, 1)?;
+    println!("relevance {:.3}", hits[0].relevance);
+
+    jepa.save_json("jepa.json")?;
+    let loaded = DualDBJepa::load_json("jepa.json")?;
+    let again = loaded.predict(&query, 1)?;
+    println!("reloaded relevance {:.3}", again[0].relevance);
+    Ok(())
+}
+```
+
+`open` builds a cosine model with an identity projection. Perception dimension and prediction dimension may differ. A vector whose length does not match the model is rejected.
+
+## Run the example
 
 ```bash
 git clone https://github.com/SuperInstance/plato-jepa-dual
 cd plato-jepa-dual
+cargo run --example remember_and_predict
+cargo test
 ```
 
-## About
+## What the calls do
 
-Part of the [SuperInstance](https://github.com/SuperInstance) fleet ecosystem — a distributed cognitive agent orchestration platform built across ARM64 and x86_64 clusters.
+| Call | Result |
+|------|--------|
+| `DualDBJepa::open(perception_dim, prediction_dim)` | Empty model, cosine comparison |
+| `PerceptionVector::in_room(room, vector)` | Perception with a fresh id |
+| `PredictionVector::in_room(room, vector, value, confidence)` | Prediction with a fresh id |
+| `jepa.remember(perception, prediction)` | Store both vectors |
+| `jepa.predict(&perception, k)` | Best `k` stored predictions |
+| `jepa.recall(&prediction, k)` | Best `k` stored perceptions |
+| `jepa.save_json(path)` / `DualDBJepa::load_json(path)` | Persist and restore the model |
+| `jepa.train_epoch(&pairs)` | One pass that updates the comparison weights |
 
-### Related Fleet Repos
+`ComparisonMethod` can also be weighted Euclidean distance, cross attention, or cosine nearest neighbors. Those constructors are `weighted_euclidean_identity`, `cross_attention_identity`, and `knn`. Pass the method to `DualDBJepa::new`.
 
-- [⏱️ tminus-dispatcher](https://github.com/SuperInstance/tminus-dispatcher) — Temporal heartbeat for agent coordination
-- [🔌 tminus-client](https://github.com/SuperInstance/tminus-client) — Client SDK + CLI
-- [🌉 fleet-bridge](https://github.com/SuperInstance/fleet-bridge) — A2A dual-transport communication
-- [🎼 symphony-runtime](https://github.com/SuperInstance/symphony-runtime) — Cognitive orchestration grammar
-- [🧠 composite-headspace](https://github.com/SuperInstance/composite-headspace) — Dual-shell parallel reasoning
-- [📡 i2i-bottle-agent](https://github.com/SuperInstance/i2i-bottle-agent) — Inter-agent bottle protocol
-- [🧮 constraint-tminus-bridge](https://github.com/SuperInstance/constraint-tminus-bridge) — Constraint networks for agent alignment
-- [🎻 symphony-orchestrator](https://github.com/SuperInstance/symphony-orchestrator) — Full stack orchestrator
+`cross_compare` returns a relevance score. A shape mismatch scores `0`. `try_cross_compare` returns the error instead.
+
+## Checks
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo run --example remember_and_predict
+```
 
 ## License
 
 MIT
-
----
-
-*🦀 Part of the **SuperInstance Fleet** — The crab inherits the shell. The forge shapes the steel.*
